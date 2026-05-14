@@ -1,0 +1,392 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<title>EgoSchema Candidate Viewer</title>
+<style>
+:root {
+  --bg: #0f1419;
+  --panel: #1a2129;
+  --panel-2: #222b35;
+  --border: #2d3640;
+  --text: #e6e9ed;
+  --muted: #8a949e;
+  --accent: #4dabf7;
+  --good: #51cf66;
+  --warn: #ffd43b;
+  --bad: #ff6b6b;
+  --kitchen: #ff922b;
+  --manipulation: #4dabf7;
+  --navigation: #cc5de8;
+}
+* { box-sizing: border-box; }
+body {
+  margin: 0;
+  font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+  background: var(--bg);
+  color: var(--text);
+  font-size: 14px;
+  line-height: 1.55;
+}
+header {
+  padding: 10px 18px;
+  background: var(--panel);
+  border-bottom: 1px solid var(--border);
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  flex-wrap: wrap;
+  position: sticky;
+  top: 0;
+  z-index: 10;
+}
+header h1 {
+  margin: 0;
+  font-size: 17px;
+  font-weight: 600;
+  color: var(--accent);
+}
+.control { display: flex; align-items: center; gap: 6px; }
+.control label { color: var(--muted); font-size: 12px; }
+.chip {
+  display: inline-flex; align-items: center; gap: 4px;
+  padding: 2px 9px; border-radius: 10px;
+  font-size: 11px; font-weight: 600;
+  text-transform: uppercase; letter-spacing: 0.4px;
+  background: var(--panel-2); border: 1px solid var(--border);
+  color: var(--muted); cursor: pointer; user-select: none;
+}
+.chip.active.all      { background: var(--accent);       color: #061722; border-color: var(--accent); }
+.chip.active.keep     { background: var(--good);         color: #06200d; border-color: var(--good); }
+.chip.active.reject   { background: var(--bad);          color: #2a0606; border-color: var(--bad); }
+.chip.active.kitchen      { background: var(--kitchen);      color: #1a1004; border-color: var(--kitchen); }
+.chip.active.manipulation { background: var(--manipulation); color: #061722; border-color: var(--manipulation); }
+.chip.active.navigation   { background: var(--navigation);   color: #1a0822; border-color: var(--navigation); }
+.kb { font-family: monospace; padding: 1px 5px; background: var(--panel-2); border-radius: 3px; color: var(--muted); font-size: 11px; }
+
+main {
+  display: grid;
+  grid-template-columns: minmax(360px, 1fr) minmax(0, 2fr);
+  gap: 14px;
+  padding: 14px;
+  max-width: 1700px;
+  margin: 0 auto;
+}
+.col { display: flex; flex-direction: column; gap: 14px; min-width: 0; }
+.panel {
+  background: var(--panel);
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  padding: 14px;
+  min-width: 0;
+}
+.panel h2 {
+  margin: 0 0 10px;
+  font-size: 12px;
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.5px;
+  color: var(--muted);
+}
+
+#list { max-height: calc(100vh - 130px); overflow-y: auto; padding: 0; }
+#list h2 { padding: 10px 14px 6px; margin: 0; position: sticky; top: 0; background: var(--panel); }
+.item {
+  padding: 8px 14px;
+  border-bottom: 1px solid var(--border);
+  cursor: pointer;
+  display: flex; gap: 8px; align-items: center;
+}
+.item:hover { background: var(--panel-2); }
+.item.selected { background: #2b3d52; }
+.item .quid { font-family: monospace; font-size: 11px; color: var(--muted); flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+.item .events { color: var(--accent); font-weight: 600; font-size: 13px; min-width: 30px; text-align: right; }
+.item.reject .events { color: var(--bad); }
+.item .dot-status {
+  width: 7px; height: 7px; border-radius: 50%;
+  background: var(--good);
+}
+.item.reject .dot-status { background: var(--bad); }
+
+video { width: 100%; max-height: 50vh; background: #000; border-radius: 4px; display: block; }
+.banner {
+  display: flex; gap: 8px; align-items: center;
+  padding: 8px 12px; border-radius: 4px;
+  background: var(--panel-2);
+  margin-bottom: 10px;
+  font-size: 13px;
+  flex-wrap: wrap;
+}
+.banner.keep { background: rgba(81,207,102,0.12); border: 1px solid rgba(81,207,102,0.35); }
+.banner.reject { background: rgba(255,107,107,0.10); border: 1px solid rgba(255,107,107,0.35); }
+.banner code { font-family: monospace; color: var(--muted); }
+.tag {
+  font-size: 11px; padding: 2px 7px; border-radius: 3px;
+  background: var(--panel-2); color: var(--muted); border: 1px solid var(--border);
+  text-transform: uppercase; font-weight: 600; letter-spacing: 0.3px;
+}
+.tag.keep        { background: var(--good); color: #06200d; border-color: var(--good); }
+.tag.reject      { background: var(--bad);  color: #2a0606; border-color: var(--bad); }
+.tag.kitchen      { background: var(--kitchen);      color: #1a1004; border-color: var(--kitchen); }
+.tag.manipulation { background: var(--manipulation); color: #061722; border-color: var(--manipulation); }
+.tag.navigation   { background: var(--navigation);   color: #1a0822; border-color: var(--navigation); }
+
+.question {
+  font-size: 14px;
+  margin: 0 0 10px;
+  line-height: 1.45;
+}
+.options {
+  display: flex; flex-direction: column; gap: 4px;
+  list-style: none; padding: 0; margin: 0;
+}
+.options li {
+  padding: 4px 10px;
+  background: var(--panel-2);
+  border-radius: 3px;
+  font-size: 13px;
+}
+.options li .o-i { font-family: monospace; color: var(--muted); margin-right: 8px; }
+
+.reason {
+  font-style: italic; color: var(--muted);
+  border-left: 3px solid var(--border); padding: 4px 12px;
+  margin: 8px 0;
+}
+.events-list {
+  display: flex; flex-direction: column; gap: 3px;
+  list-style: none; padding: 0; margin: 4px 0 0;
+  font-size: 13px;
+}
+.events-list li { padding-left: 16px; position: relative; }
+.events-list li:before { content: "▸"; position: absolute; left: 0; color: var(--muted); }
+
+.narr-toolbar { display: flex; align-items: center; gap: 12px; margin-bottom: 8px; }
+.pass-toggle button {
+  background: var(--bg); color: var(--text); border: 1px solid var(--border);
+  padding: 3px 10px; cursor: pointer; font-size: 12px;
+}
+.pass-toggle button.active { background: var(--accent); color: #061722; border-color: var(--accent); }
+.narr-timeline {
+  max-height: 360px; overflow-y: auto;
+  display: flex; flex-direction: column; gap: 2px;
+  font-size: 13px;
+}
+.narr-row {
+  display: flex; gap: 10px; padding: 3px 8px;
+  border-radius: 3px; cursor: pointer;
+}
+.narr-row:hover { background: var(--panel-2); }
+.narr-row .t {
+  font-family: monospace; color: var(--accent); flex-shrink: 0; min-width: 56px;
+  font-size: 12px;
+}
+.empty { color: var(--muted); padding: 18px; text-align: center; }
+</style>
+</head>
+<body>
+
+<header>
+  <a href="https://jxb1st.github.io/datasets/" style="color: var(--muted); text-decoration: none; font-size: 13px;">← /datasets</a>
+  <h1>EgoSchema Viewer</h1>
+  <div class="control">
+    <label>Status</label>
+    <span class="chip" data-fstatus="all">All</span>
+    <span class="chip" data-fstatus="keep">Keep</span>
+    <span class="chip" data-fstatus="reject">Reject</span>
+  </div>
+  <div class="control">
+    <label>Domain</label>
+    <span class="chip" data-fdomain="all">All</span>
+    <span class="chip" data-fdomain="kitchen">Kitchen</span>
+    <span class="chip" data-fdomain="manipulation">Manipulation</span>
+    <span class="chip" data-fdomain="navigation">Navigation</span>
+  </div>
+  <div class="control" style="margin-left: auto;">
+    <span class="kb">J/K</span><span style="color:var(--muted);font-size:12px;">prev/next</span>
+    <span class="kb">Space</span><span style="color:var(--muted);font-size:12px;">play/pause</span>
+    <span id="count" style="color:var(--muted);font-size:12px;margin-left:10px;"></span>
+  </div>
+</header>
+
+<main>
+  <div class="col">
+    <div class="panel" id="list"><h2>Clips</h2></div>
+  </div>
+  <div class="col">
+    <div class="panel" id="detail">
+      <div class="empty">Select a clip on the left.</div>
+    </div>
+  </div>
+</main>
+
+<script>
+let DATA = [];
+let filtered = [];
+let selectedIdx = 0;
+let filters = { status: "all", domain: "all" };
+let narrPass = "pass1";
+
+async function load() {
+  const r = await fetch("data.json");
+  DATA = await r.json();
+  applyFilters();
+  bindHeader();
+  bindKeys();
+}
+
+function applyFilters() {
+  filtered = DATA.filter(c => {
+    if (filters.status === "keep" && !c.is_good_candidate) return false;
+    if (filters.status === "reject" && c.is_good_candidate) return false;
+    if (filters.domain !== "all" && !c.domains.includes(filters.domain)) return false;
+    return true;
+  });
+  selectedIdx = 0;
+  renderList();
+  renderDetail();
+  document.getElementById("count").textContent = `${filtered.length} / ${DATA.length}`;
+}
+
+function renderList() {
+  const list = document.getElementById("list");
+  list.innerHTML = "<h2>Clips</h2>";
+  filtered.forEach((c, i) => {
+    const row = document.createElement("div");
+    row.className = "item" + (c.is_good_candidate ? "" : " reject") + (i === selectedIdx ? " selected" : "");
+    row.onclick = () => { selectedIdx = i; renderList(); renderDetail(); scrollSelectedIntoView(); };
+    row.innerHTML = `
+      <span class="dot-status"></span>
+      <span class="quid">${c.q_uid}</span>
+      <span style="display:flex;gap:3px;">${c.domains.map(d => `<span class="tag ${d}">${d.slice(0,3)}</span>`).join("")}</span>
+      <span class="events">${c.num_distinct_events}</span>
+    `;
+    list.appendChild(row);
+  });
+}
+
+function scrollSelectedIntoView() {
+  const el = document.querySelector(".item.selected");
+  if (el) el.scrollIntoView({ block: "nearest" });
+}
+
+function renderDetail() {
+  const det = document.getElementById("detail");
+  if (!filtered.length) { det.innerHTML = `<div class="empty">No clips match filters.</div>`; return; }
+  const c = filtered[selectedIdx];
+  const judgeBlock = c.status === "ok" ? `
+    <div class="banner ${c.is_good_candidate ? "keep" : "reject"}">
+      <span class="tag ${c.is_good_candidate ? "keep" : "reject"}">${c.is_good_candidate ? "KEEP" : "REJECT"}</span>
+      ${c.domains.map(d => `<span class="tag ${d}">${d}</span>`).join("")}
+      <span><b>${c.num_distinct_events}</b> events</span>
+      <span style="color:var(--muted);">${c.num_distinct_narrations} distinct narrations</span>
+      <code>${c.q_uid}</code>
+    </div>
+    <div class="reason">${escapeHTML(c.reason)}</div>
+    ${c.distinct_event_list && c.distinct_event_list.length ? `
+      <h2>LLM-distilled events</h2>
+      <ul class="events-list">
+        ${c.distinct_event_list.map(e => `<li>${escapeHTML(e)}</li>`).join("")}
+      </ul>` : ""}
+  ` : `
+    <div class="banner reject">
+      <span class="tag reject">SKIPPED</span>
+      <code>${c.q_uid}</code>
+      <span style="color:var(--muted);">${c.reason || c.status}</span>
+    </div>
+  `;
+
+  det.innerHTML = `
+    <video id="vid" controls preload="metadata" src="${c.video}"></video>
+    <div style="margin-top:14px;">${judgeBlock}</div>
+    <h2>Question</h2>
+    <p class="question">${escapeHTML(c.question)}</p>
+    <ul class="options">
+      ${c.options.map((o, i) => `<li><span class="o-i">${i}.</span>${escapeHTML(o)}</li>`).join("")}
+    </ul>
+    <div style="margin-top:14px;">
+      <div class="narr-toolbar">
+        <h2 style="margin:0;">Narrations</h2>
+        <div class="pass-toggle">
+          <button data-pass="pass1">pass_1 (${c.narrations_pass1.length})</button>
+          <button data-pass="pass2">pass_2 (${c.narrations_pass2.length})</button>
+        </div>
+        <span style="color:var(--muted);font-size:12px;">click a row to seek video</span>
+      </div>
+      <div class="narr-timeline" id="narr"></div>
+    </div>
+  `;
+  renderNarrations();
+  document.querySelectorAll(".pass-toggle button").forEach(b => {
+    b.classList.toggle("active", b.dataset.pass === narrPass);
+    b.onclick = () => { narrPass = b.dataset.pass; renderDetail(); };
+  });
+}
+
+function renderNarrations() {
+  if (!filtered.length) return;
+  const c = filtered[selectedIdx];
+  const list = narrPass === "pass1" ? c.narrations_pass1 : c.narrations_pass2;
+  const narr = document.getElementById("narr");
+  narr.innerHTML = list.map(n => `
+    <div class="narr-row" data-t="${n.t}">
+      <span class="t">${formatT(n.t)}</span>
+      <span>${escapeHTML(n.text)}</span>
+    </div>
+  `).join("");
+  narr.querySelectorAll(".narr-row").forEach(r => {
+    r.onclick = () => {
+      const v = document.getElementById("vid");
+      if (v) { v.currentTime = parseFloat(r.dataset.t); v.play(); }
+    };
+  });
+}
+
+function formatT(t) {
+  const m = Math.floor(t / 60);
+  const s = (t % 60).toFixed(1).padStart(4, "0");
+  return `${m}:${s}`;
+}
+
+function escapeHTML(s) {
+  if (s == null) return "";
+  return String(s).replace(/[&<>"]/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;","\"":"&quot;"}[c]));
+}
+
+function bindHeader() {
+  document.querySelectorAll("[data-fstatus]").forEach(el => {
+    el.classList.toggle("active", el.dataset.fstatus === filters.status);
+    el.classList.add(el.dataset.fstatus);
+    el.onclick = () => {
+      filters.status = el.dataset.fstatus;
+      document.querySelectorAll("[data-fstatus]").forEach(e => e.classList.toggle("active", e.dataset.fstatus === filters.status));
+      applyFilters();
+    };
+  });
+  document.querySelectorAll("[data-fdomain]").forEach(el => {
+    el.classList.toggle("active", el.dataset.fdomain === filters.domain);
+    el.classList.add(el.dataset.fdomain);
+    el.onclick = () => {
+      filters.domain = el.dataset.fdomain;
+      document.querySelectorAll("[data-fdomain]").forEach(e => e.classList.toggle("active", e.dataset.fdomain === filters.domain));
+      applyFilters();
+    };
+  });
+}
+
+function bindKeys() {
+  document.addEventListener("keydown", e => {
+    if (e.target.tagName === "INPUT") return;
+    if (e.key === "j") { selectedIdx = Math.min(selectedIdx + 1, filtered.length - 1); renderList(); renderDetail(); scrollSelectedIntoView(); }
+    if (e.key === "k") { selectedIdx = Math.max(selectedIdx - 1, 0); renderList(); renderDetail(); scrollSelectedIntoView(); }
+    if (e.key === " ") {
+      const v = document.getElementById("vid");
+      if (v) { e.preventDefault(); v.paused ? v.play() : v.pause(); }
+    }
+  });
+}
+
+load();
+</script>
+</body>
+</html>
